@@ -1,0 +1,5 @@
+fastapi[standard]
+pypdfium2
+pillow
+google-genai
+httpx2

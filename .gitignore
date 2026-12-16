@@ -1,0 +1,20 @@
+# Ambientes virtuais
+.venv/
+venv/
+pymupdf-venv/
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Segredos e configuração local
+.env
+.env.*
+.claude/
+
+# Editores e sistema
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
