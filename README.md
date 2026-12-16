@@ -42,7 +42,7 @@ pip install -r requirements.txt
 fastapi dev app/main.py
 ```
 
-Open http://127.0.0.1:8000/docs to try it in the browser. You can create a free Gemini key at https://aistudio.google.com/apikey, and there are fictitious invoices to test with in [`exemplos/`](exemplos/).
+Open http://127.0.0.1:8000/docs to try it in the browser. You can create a free Gemini key at https://aistudio.google.com/apikey.
 
 ## Using it in your project
 
@@ -60,7 +60,7 @@ Open http://127.0.0.1:8000/docs to try it in the browser. You can create a free 
 ```bash
 curl http://127.0.0.1:8000/extrair \
   -H "X-LLM-Key: $GEMINI_KEY" \
-  -F "arquivo=@exemplos/nfse_simples.pdf"
+  -F "arquivo=@invoice.pdf"
 ```
 
 ### Python
@@ -108,7 +108,7 @@ Example for a service invoice (NFS-e):
 
 ```json
 {
-  "arquivo": "nfse_simples.pdf",
+  "arquivo": "invoice.pdf",
   "tipo": "nfse",
   "dados": {
     "numero": "000123",
@@ -214,15 +214,6 @@ The rate limit is kept in memory, per process. Behind a reverse proxy, run uvico
 - The document is sent to the AI provider. **On Gemini's free tier, Google may use the content to train its models.** For real documents, use a paid key.
 - The API **extracts** data, it does **not authenticate** documents. It does not check them against tax authorities (SEFAZ or city halls).
 - LLMs make mistakes and can be influenced by text inside a document. Don't automate payments based on the response without human review.
-
-## Tests
-
-```bash
-pip install -r requirements-dev.txt
-pytest
-```
-
-The tests mock the AI provider: no key or internet connection needed.
 
 ## License
 
