@@ -3,3 +3,5 @@ pypdfium2
 pillow
 google-genai
 httpx2
+openai
+anthropic

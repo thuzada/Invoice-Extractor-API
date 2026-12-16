@@ -1,6 +1,6 @@
 from typing import Any
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 
 
 class Extracao(BaseModel):
@@ -16,6 +16,17 @@ class ErroExtracao(Exception):
         super().__init__(mensagem)
         self.status = status
         self.mensagem = mensagem
+
+
+def interpretar(texto: str, provedor: str) -> Extracao:
+    """Transforma a resposta em texto da IA numa Extracao."""
+    texto = texto.strip()
+    if texto.startswith("```"):  # alguns modelos embrulham o JSON em markdown
+        texto = texto.strip("`").removeprefix("json").strip()
+    try:
+        return Extracao.model_validate_json(texto)
+    except ValidationError:
+        raise ErroExtracao(502, f"{provedor} respondeu fora do formato esperado. Tente de novo.") from None
 
 
 PROMPT = """Você extrai dados de documentos brasileiros. As imagens são as páginas, em ordem, de um único documento.

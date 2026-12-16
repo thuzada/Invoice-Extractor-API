@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Extrator de Notas</title>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  :root { --texto:#17202e; --suave:#68758a; --linha:#e4e8ef; --cor:#2563eb; --fundo:#f3f5f9; }
+  body { font: 15px/1.5 system-ui, "Segoe UI", sans-serif; color: var(--texto); background: var(--fundo);
+         height: 100vh; display: flex; flex-direction: column; }
+  [hidden] { display: none !important; }
+  header { display: flex; align-items: center; gap: 12px; padding: 12px 20px; background: #fff; border-bottom: 1px solid var(--linha); }
+  h1 { font-size: 16px; font-weight: 600; margin-right: auto; }
+  input, button { font: inherit; border-radius: 8px; }
+  input { width: 250px; padding: 8px 12px; border: 1px solid var(--linha); outline: none; }
+  select { font: inherit; padding: 8px 10px; border: 1px solid var(--linha); border-radius: 8px; background: #fff; color: inherit; outline: none; }
+  input:focus, select:focus { border-color: var(--cor); }
+  button { padding: 8px 18px; border: 0; background: var(--cor); color: #fff; font-weight: 600; cursor: pointer; }
+  button:disabled { opacity: .35; cursor: default; }
+  main { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding: 16px; min-height: 0; }
+  section { background: #fff; border: 1px solid var(--linha); border-radius: 14px; min-height: 0; position: relative; overflow: hidden; }
+  #area { display: flex; align-items: center; justify-content: center; cursor: pointer; transition: background .15s; }
+  #area.sobre { background: #eaf1ff; }
+  #convite { text-align: center; color: var(--suave); }
+  #convite b { display: block; color: var(--texto); font-size: 18px; margin-bottom: 4px; }
+  #previa { width: 100%; height: 100%; }
+  #previa img { width: 100%; height: 100%; object-fit: contain; }
+  #previa iframe { width: 100%; height: 100%; border: 0; }
+  #trocar { position: absolute; right: 12px; bottom: 12px; background: #17202ecc; font-weight: 500; }
+  #painel { overflow-y: auto; padding: 22px; }
+  .centro { height: 100%; display: flex; flex-direction: column; gap: 14px; align-items: center; justify-content: center; color: var(--suave); text-align: center; }
+  .giro { width: 38px; height: 38px; border: 3px solid var(--linha); border-top-color: var(--cor); border-radius: 50%; animation: girar .8s linear infinite; }
+  @keyframes girar { to { transform: rotate(360deg); } }
+  .erro { color: #b42318; max-width: 340px; }
+  .topo { display: flex; align-items: center; gap: 10px; margin-bottom: 18px; }
+  .selo { background: #eaf1ff; color: var(--cor); padding: 4px 11px; border-radius: 99px; font-size: 12px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
+  .tempo { color: var(--suave); font-size: 13px; margin-right: auto; }
+  .alternar { background: #fff; color: var(--suave); border: 1px solid var(--linha); padding: 6px 12px; font-size: 13px; font-weight: 500; }
+  .avisos { background: #fff8e6; border: 1px solid #f3df9b; border-radius: 10px; padding: 12px 14px; margin-bottom: 18px; }
+  .avisos b { display: block; font-size: 13px; margin-bottom: 4px; }
+  .avisos ul { padding-left: 18px; font-size: 14px; }
+  h3 { font-size: 11px; letter-spacing: .09em; text-transform: uppercase; color: var(--suave); margin: 22px 0 8px; }
+  dl { display: grid; grid-template-columns: minmax(130px, 34%) 1fr; border-top: 1px solid var(--linha); }
+  dt, dd { padding: 8px 0; border-bottom: 1px solid var(--linha); }
+  dt { color: var(--suave); padding-right: 10px; }
+  dd { font-weight: 500; overflow-wrap: anywhere; }
+  .tabela { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--linha); }
+  th { color: var(--suave); font-weight: 500; }
+  pre { font: 13px/1.55 ui-monospace, Consolas, monospace; background: #111827; color: #d6e2f5; padding: 16px; border-radius: 10px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  @media (max-width: 800px) { body { height: auto; } header { flex-wrap: wrap; } main { grid-template-columns: 1fr; } section { min-height: 60vh; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Extrator de Notas</h1>
+  <select id="provedor" aria-label="Provedor de IA">
+    <option value="gemini">Gemini</option>
+    <option value="openai">OpenAI</option>
+    <option value="anthropic">Anthropic</option>
+  </select>
+  <input id="chave" type="password" placeholder="Chave do Gemini" autocomplete="off" spellcheck="false">
+  <button id="extrair" disabled>Extrair dados</button>
+</header>
+<main>
+  <section id="area">
+    <div id="convite"><b>Arraste a nota aqui</b>ou clique para escolher · PDF, JPG ou PNG</div>
+    <div id="previa" hidden></div>
+    <button id="trocar" hidden>Trocar arquivo</button>
+    <input id="seletor" type="file" accept=".pdf,.jpg,.jpeg,.png" hidden>
+  </section>
+  <section id="painel"><div class="centro">Os dados extraídos aparecem aqui</div></section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+let arquivo = null, url = null, ocupado = false, pedido = 0;
+
+// Tudo que vem do documento entra com textContent, nunca como HTML
+function el(tag, classe, texto) {
+  const e = document.createElement(tag);
+  if (classe) e.className = classe;
+  if (texto !== undefined) e.textContent = texto;
+  return e;
+}
+
+const NOMES = {
+  numero:"Número", data_emissao:"Emissão", data_vencimento:"Vencimento", municipio:"Município",
+  prestador:"Prestador", tomador:"Tomador", razao_social:"Razão social", cnpj:"CNPJ", cpf:"CPF",
+  inscricao_municipal:"Inscrição municipal", endereco:"Endereço", telefone:"Telefone", email:"E-mail",
+  servicos:"Serviços", descricao:"Descrição", quantidade:"Qtd.", valor_unitario:"Unitário", valor_total:"Total",
+  valores:"Valores", valor_dos_servicos:"Valor dos serviços", iss:"ISS", iss_aliquota:"Alíquota do ISS",
+  valor_liquido:"Valor líquido", observacoes:"Observações", outros:"Outras informações", itens:"Itens"
+};
+const nome = k => NOMES[k] || (k.charAt(0).toUpperCase() + k.slice(1)).replace(/_/g, " ");
+const DINHEIRO = new Set(["valor_unitario","valor_total","valor_dos_servicos","iss","valor_liquido"]);
+
+function formatar(k, v) {
+  if (typeof v === "boolean") return v ? "Sim" : "Não";
+  if (typeof v === "number") {
+    if (DINHEIRO.has(k)) return v.toLocaleString("pt-BR", {style:"currency", currency:"BRL"});
+    return v.toLocaleString("pt-BR") + (k === "iss_aliquota" ? "%" : "");
+  }
+  if (k.startsWith("data_") && /^\d{4}-\d{2}-\d{2}$/.test(v)) return v.split("-").reverse().join("/");
+  if (k === "cnpj" && /^[0-9A-Z]{14}$/.test(v)) return v.replace(/^(.{2})(.{3})(.{3})(.{4})(.{2})$/, "$1.$2.$3/$4-$5");
+  if (k === "cpf" && /^\d{11}$/.test(v)) return v.replace(/^(.{3})(.{3})(.{3})(.{2})$/, "$1.$2.$3-$4");
+  return String(v);
+}
+
+const vazio = v => v === null || v === "" || (typeof v === "object" && Object.values(v).every(vazio));
+
+function desenhar(dados, destino) {
+  let lista = null;
+  for (const [k, v] of Object.entries(dados)) {
+    if (vazio(v)) continue;
+    if (typeof v !== "object") {
+      if (!lista) destino.append(lista = el("dl"));
+      lista.append(el("dt", "", nome(k)), el("dd", "", formatar(k, v)));
+      continue;
+    }
+    lista = null;
+    destino.append(el("h3", "", nome(k)));
+    if (Array.isArray(v) && v.every(x => x && typeof x === "object")) {
+      const cols = [...new Set(v.flatMap(Object.keys))].filter(c => v.some(x => x[c] != null));
+      const t = el("table"), cab = el("tr");
+      cols.forEach(c => cab.append(el("th", "", nome(c))));
+      t.append(cab);
+      for (const item of v) {
+        const tr = el("tr");
+        cols.forEach(c => tr.append(el("td", "", item[c] == null ? "—" : formatar(c, item[c]))));
+        t.append(tr);
+      }
+      const caixa = el("div", "tabela");
+      caixa.append(t);
+      destino.append(caixa);
+    } else {
+      desenhar(v, destino);
+    }
+  }
+}
+
+function mensagem(texto, classe) {
+  const c = el("div", "centro");
+  c.append(el("div", classe || "", texto));
+  $("painel").replaceChildren(c);
+}
+
+function mostrar(res, segundos) {
+  const painel = $("painel"), topo = el("div", "topo"), dados = el("div");
+  const json = el("pre", "", JSON.stringify(res, null, 2));
+  json.hidden = true;
+  const botao = el("button", "alternar", "Ver JSON");
+  botao.onclick = () => {
+    json.hidden = !json.hidden; dados.hidden = !dados.hidden;
+    botao.textContent = json.hidden ? "Ver JSON" : "Ver dados";
+  };
+  topo.append(el("span", "selo", res.tipo.replace(/_/g, " ")), el("span", "tempo", `lido em ${segundos}s`), botao);
+  if (res.avisos.length) {
+    const a = el("div", "avisos"), ul = el("ul");
+    res.avisos.forEach(x => ul.append(el("li", "", x)));
+    a.append(el("b", "", "⚠ Conferir"), ul);
+    dados.append(a);
+  }
+  desenhar(res.dados, dados);
+  painel.replaceChildren(topo, dados, json);
+  painel.scrollTop = 0;
+}
+
+function atualizar() {
+  $("provedor").disabled = ocupado;
+  $("extrair").disabled = ocupado || !arquivo || !$("chave").value.trim();
+}
+
+function escolher(f) {
+  if (!f || ocupado) return;
+  arquivo = f;
+  pedido++;
+  if (url) URL.revokeObjectURL(url);
+  const pdf = f.type === "application/pdf" || /\.pdf$/i.test(f.name);
+  const imagem = ["image/jpeg", "image/png"].includes(f.type);
+  url = null;
+  let ver;
+  if (pdf || imagem) {
+    url = URL.createObjectURL(pdf ? new Blob([f], {type: "application/pdf"}) : f);
+    ver = el(pdf ? "iframe" : "img");
+    ver.src = pdf ? url + "#toolbar=0&navpanes=0&view=Fit" : url;
+  } else {
+    ver = el("div", "centro", f.name);
+  }
+  $("previa").replaceChildren(ver);
+  $("previa").hidden = $("trocar").hidden = false;
+  $("convite").hidden = true;
+  mensagem("Pronto para extrair");
+  atualizar();
+}
+
+$("area").onclick = e => { if ($("previa").hidden || e.target === $("trocar")) $("seletor").click(); };
+$("seletor").onclick = e => e.stopPropagation();
+$("seletor").onchange = e => { escolher(e.target.files[0]); e.target.value = ""; };
+document.addEventListener("dragover", e => { e.preventDefault(); $("area").classList.add("sobre"); $("previa").style.pointerEvents = "none"; });
+document.addEventListener("dragleave", () => { $("area").classList.remove("sobre"); $("previa").style.pointerEvents = ""; });
+document.addEventListener("drop", e => {
+  e.preventDefault();
+  $("area").classList.remove("sobre"); $("previa").style.pointerEvents = "";
+  escolher(e.dataTransfer.files[0]);
+});
+$("chave").oninput = atualizar;
+
+// Uma chave por provedor, só em memória: trocar de IA nunca manda a chave de uma pra outra
+const chaves = {};
+let provedor = $("provedor").value;
+$("provedor").onchange = () => {
+  chaves[provedor] = $("chave").value;
+  provedor = $("provedor").value;
+  $("chave").value = chaves[provedor] || "";
+  $("chave").placeholder = "Chave da " + {gemini: "API do Gemini", openai: "API da OpenAI", anthropic: "API da Anthropic"}[provedor];
+  atualizar();
+};
+
+$("extrair").onclick = async () => {
+  ocupado = true; atualizar();
+  const meu = ++pedido, inicio = performance.now();
+  const c = el("div", "centro");
+  c.append(el("div", "giro"), el("div", "", "Lendo o documento…"));
+  $("painel").replaceChildren(c);
+  const form = new FormData();
+  form.append("arquivo", arquivo);
+  try {
+    const r = await fetch("/extrair", {
+      method: "POST", body: form,
+      headers: {"X-LLM-Key": $("chave").value.trim(), "X-LLM-Provider": provedor},
+      signal: AbortSignal.timeout(150000)
+    });
+    const corpo = await r.json();
+    if (meu !== pedido) return;
+    if (r.ok) mostrar(corpo, ((performance.now() - inicio) / 1000).toFixed(1).replace(".", ","));
+    else mensagem(typeof corpo.detail === "string" ? corpo.detail : "Não foi possível processar o pedido.", "erro");
+  } catch (e) {
+    mensagem(e.name === "TimeoutError" ? "Demorou demais. Tente de novo." : "Não foi possível falar com a API.", "erro");
+  } finally {
+    ocupado = false; atualizar();
+  }
+};
+</script>
+</body>
+</html>

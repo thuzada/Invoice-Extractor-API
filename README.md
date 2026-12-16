@@ -17,7 +17,7 @@ PDF / JPG / PNG
 preprocessing     pypdfium2 + Pillow: each page becomes an image
       │
       ▼
-extraction        Gemini identifies the document type and reads the data
+extraction        Gemini, OpenAI or Claude identifies the document type and reads the data
       │
       ▼
 normalization     "R$ 1.425,00" → 1425.0   "10/12/2026" → "2026-12-10"
@@ -42,7 +42,17 @@ pip install -r requirements.txt
 fastapi dev app/main.py
 ```
 
-Open http://127.0.0.1:8000/docs to try it in the browser. You can create a free Gemini key at https://aistudio.google.com/apikey.
+Open http://127.0.0.1:8000 to try it in the browser (or `/docs` for the interactive API reference). You can create a free Gemini key at https://aistudio.google.com/apikey.
+
+### Providers
+
+| Provider | Default model | Notes |
+|---|---|---|
+| `gemini` | `gemini-3.5-flash-lite`, falls back to `gemini-3.6-flash` | Has a free tier. Tested with real documents |
+| `openai` | `gpt-6.1-terra` | Paid API. **Experimental:** covered by simulated tests only so far |
+| `anthropic` | `claude-opus-5-5` | Paid API. **Experimental:** covered by simulated tests only so far |
+
+ChatGPT Plus and Claude Pro subscriptions don't include API access. Any model can be forced with `X-LLM-Model`.
 
 ## Using it in your project
 
@@ -52,7 +62,7 @@ Open http://127.0.0.1:8000/docs to try it in the browser. You can create a free 
 |---|---|---|---|
 | `arquivo` | form-data | yes | The file: PDF, JPG or PNG, up to 10 MB and 10 pages |
 | `X-LLM-Key` | header | yes | Your AI provider key |
-| `X-LLM-Provider` | header | no | `gemini` (default). `openai` and `anthropic` are not available yet |
+| `X-LLM-Provider` | header | no | `gemini` (default), `openai` or `anthropic` |
 | `X-LLM-Model` | header | no | Forces a model. Without it, the API picks one and falls back to another if it is overloaded |
 
 ### curl
@@ -198,7 +208,6 @@ Errors include an explanation in `detail`.
 | 415 | Format other than PDF, JPG or PNG |
 | 422 | Unreadable or password-protected file, too many pages, or not a document |
 | 429 | Your key's quota or the per-IP rate limit was reached |
-| 501 | Provider not available yet |
 | 502 / 504 | The AI provider failed or timed out. Try again |
 
 ## Configuration

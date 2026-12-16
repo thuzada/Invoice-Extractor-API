@@ -1,5 +1,8 @@
+from pathlib import Path
+
 from fastapi import Depends, FastAPI, HTTPException, UploadFile
 from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import FileResponse
 
 from app.credenciais import Credenciais, obter_credenciais
 from app.extracao import ErroExtracao, extrair_dados
@@ -32,6 +35,11 @@ def detectar_formato(conteudo: bytes) -> str | None:
         if conteudo.startswith(assinatura):
             return formato
     return None
+
+
+@app.get("/", include_in_schema=False)
+def pagina():
+    return FileResponse(Path(__file__).parent / "static" / "index.html")
 
 
 @app.get("/health")

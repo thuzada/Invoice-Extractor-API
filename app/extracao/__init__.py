@@ -1,10 +1,12 @@
 from app.credenciais import Credenciais, Provedor
-from app.extracao import gemini
+from app.extracao import anthropic, gemini, openai
 from app.extracao.base import ErroExtracao, Extracao
 
 # Pra adicionar um provedor: criar o arquivo dele e registrar aqui
 PROVEDORES = {
     Provedor.gemini: gemini.extrair,
+    Provedor.openai: openai.extrair,
+    Provedor.anthropic: anthropic.extrair,
 }
 
 
